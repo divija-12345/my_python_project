@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Smart Face Filter</title>
+
+    <style>
+        body {
+            text-align: center;
+            background: #0f172a;
+            color: white;
+            font-family: Arial;
+        }
+
+        button {
+            margin: 5px;
+            padding: 10px 15px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+
+        img {
+            margin-top: 20px;
+            border-radius: 10px;
+            border: 3px solid #22c55e;
+        }
+
+        #status {
+            margin-top: 10px;
+            font-size: 18px;
+            color: #facc15;
+        }
+    </style>
+</head>
+
+<body>
+
+<h2>🎭 AI Face Filters</h2>
+
+<div id="controls">
+    <button onclick="startCam()">Start Camera</button>
+    <button onclick="stopCam()">Stop Camera</button>
+
+    <br><br>
+
+    <button onclick="setFilter('glasses')">Glasses</button>
+    <button onclick="setFilter('mask')">Mask</button>
+    <button onclick="setFilter('hat')">Hat</button>
+
+    <br><br>
+
+    <button onclick="capture()">📸 Capture</button>
+</div>
+
+<p id="status"></p>
+
+<img id="video" width="720">
+<br>
+<img id="photo" width="300">
+
+<script>
+let isRunning = false;
+
+function disableUI(msg="Processing...") {
+    document.getElementById("controls").style.display = "none";
+    document.getElementById("status").innerText = msg;
+}
+
+function enableUI() {
+    document.getElementById("controls").style.display = "block";
+    document.getElementById("status").innerText = "";
+}
+
+// =====================
+// START CAMERA
+// =====================
+function startCam() {
+    if (isRunning) return;
+
+    disableUI("Starting Camera...");
+
+    fetch('/start_camera')
+    .then(() => {
+        const video = document.getElementById('video');
+
+        video.onload = () => {
+            enableUI();   // enable ONLY when stream loads
+        };
+
+        video.src = "/video?time=" + new Date().getTime();
+
+        isRunning = true;
+    });
+}
+
+// =====================
+// STOP CAMERA
+// =====================
+function stopCam() {
+    if (!isRunning) return;
+
+    disableUI("Stopping Camera...");
+
+    fetch('/stop_camera')
+    .then(() => {
+        const video = document.getElementById('video');
+
+        // 🔥 HARD STOP STREAM
+        video.src = "";
+        video.removeAttribute("src");
+        video.load();
+
+        isRunning = false;
+
+        // 🔥 SMALL DELAY → ensure backend loop stops + camera released
+        setTimeout(() => {
+            window.location.href = "/";
+        }, 300);
+    });
+}
+
+// =====================
+// SWITCH FILTER
+// =====================
+function setFilter(f) {
+    disableUI("Switching Filter...");
+
+    fetch('/set_filter', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({filter: f})
+    })
+    .then(() => {
+        enableUI();
+    });
+}
+
+// =====================
+// CAPTURE IMAGE
+// =====================
+function capture() {
+    disableUI("Capturing...");
+
+    fetch('/capture')
+    .then(res => res.json())
+    .then(data => {
+        document.getElementById('photo').src =
+            data.image + "?t=" + new Date().getTime();
+
+        enableUI();
+    });
+}
+</script>
+
+</body>
+</html>
